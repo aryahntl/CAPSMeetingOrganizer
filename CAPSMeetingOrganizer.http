@@ -1,0 +1,6 @@
+@CAPSMeetingOrganizer_HostAddress = http://localhost:5150
+
+GET {{CAPSMeetingOrganizer_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

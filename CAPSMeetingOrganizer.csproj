@@ -1,0 +1,39 @@
+
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+  </ItemGroup>
+
+  <!-- Exclude Angular development files from publish output -->
+  <ItemGroup>
+    <Content Remove="ClientApp\**\*" />
+    <None Remove="ClientApp\**\*" />
+  </ItemGroup>
+
+  <!-- Automatically build Angular before publishing -->
+  <Target Name="BuildAngular"
+          BeforeTargets="ComputeFilesToPublish">
+
+    <Message Importance="high"
+             Text="Building Angular 8 production application..." />
+
+    <Exec WorkingDirectory="$(ProjectDir)ClientApp"
+          Command="npm install"
+          Condition="!Exists('$(ProjectDir)ClientApp\node_modules')" />
+
+    <Exec WorkingDirectory="$(ProjectDir)ClientApp"
+          Command="npm run build -- --prod" />
+
+    <Message Importance="high"
+             Text="Angular production build completed." />
+
+  </Target>
+
+</Project>
