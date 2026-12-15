@@ -65,16 +65,14 @@ namespace CAPS_AI_Web.API
             {
                 SqlParameter[] parameters =
                 {
-                    DataAccess.Parameter("@AgendaId", model.AgendaId),
-                    DataAccess.Parameter("@MeetingId", model.MeetingId),
-                    DataAccess.Parameter("@AgendaTitle", model.AgendaTitle),
-                    DataAccess.Parameter("@Description", model.Description),
-                    DataAccess.Parameter("@DisplayOrder", model.DisplayOrder),
-                    DataAccess.Parameter("@Status", model.Status),
-                    DataAccess.Parameter("@PresenterAttendeeId", model.PresenterAttendeeId),
-                    DataAccess.Parameter("@UpdatedAt", model.UpdatedAt)
+                DataAccess.Parameter("@AgendaId", model.AgendaId),
+                DataAccess.Parameter("@MeetingId", model.MeetingId),
+                DataAccess.Parameter("@AgendaTitle", model.AgendaTitle),
+                DataAccess.Parameter("@Description", model.Description),
+                DataAccess.Parameter("@DisplayOrder", model.DisplayOrder),
+                DataAccess.Parameter("@Status", model.Status),
+                DataAccess.Parameter("@PresenterAttendeeId", model.PresenterAttendeeId)
                 };
-
                 object? result = DataAccess.ExecuteScalar(
                     CommandType.StoredProcedure,
                     "MeetingAgendaUpdate",
