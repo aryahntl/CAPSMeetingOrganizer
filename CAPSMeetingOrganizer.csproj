@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 
   <!-- Exclude Angular development files from publish output -->
@@ -16,23 +18,20 @@
     <Content Remove="ClientApp\**\*" />
     <None Remove="ClientApp\**\*" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Models\" />
+  </ItemGroup>
 
   <!-- Automatically build Angular before publishing -->
-  <Target Name="BuildAngular"
-          BeforeTargets="ComputeFilesToPublish">
+  <Target Name="BuildAngular" BeforeTargets="ComputeFilesToPublish">
 
-    <Message Importance="high"
-             Text="Building Angular 8 production application..." />
+    <Message Importance="high" Text="Building Angular 8 production application..." />
 
-    <Exec WorkingDirectory="$(ProjectDir)ClientApp"
-          Command="npm install"
-          Condition="!Exists('$(ProjectDir)ClientApp\node_modules')" />
+    <Exec WorkingDirectory="$(ProjectDir)ClientApp" Command="npm install" Condition="!Exists('$(ProjectDir)ClientApp\node_modules')" />
 
-    <Exec WorkingDirectory="$(ProjectDir)ClientApp"
-          Command="npm run build -- --prod" />
+    <Exec WorkingDirectory="$(ProjectDir)ClientApp" Command="npm run build -- --prod" />
 
-    <Message Importance="high"
-             Text="Angular production build completed." />
+    <Message Importance="high" Text="Angular production build completed." />
 
   </Target>
 
