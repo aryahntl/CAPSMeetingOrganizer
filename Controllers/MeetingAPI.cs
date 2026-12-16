@@ -228,6 +228,31 @@ namespace CAPS_AI_Web.API
             }
         }
 
+        [HttpPost]
+        [Route("MeetingSelectAllByMeetingCode")]
+        public IActionResult MeetingSelectAllByMeetingCode(string meetingCode)
+        {
+            SqlParameter[] parameters = new SqlParameter[]
+            {
+        new SqlParameter("@MeetingCode", meetingCode)
+            };
+
+            using (SqlDataReader dataReader = DataAccess.ExecuteReader(
+                CommandType.StoredProcedure,
+                "MeetingSelectAllByMeetingCode",
+                parameters))
+            {
+                List<Meeting> MeetingList = new List<Meeting>();
+
+                while (dataReader.Read())
+                {
+                    Meeting meeting = MakeMeeting(dataReader);
+                    MeetingList.Add(meeting);
+                }
+
+                return Ok(new { MeetingList });
+            }
+        }
 
         // Select Meetings by Organization
         [HttpPost]

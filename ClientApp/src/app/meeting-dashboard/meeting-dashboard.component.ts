@@ -1,496 +1,1152 @@
-
 import { Component, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
 import { Api } from '../services/api';
+import { AuthService } from '../services/auth.service';
+import { forkJoin } from 'rxjs';
+
 
 interface Meeting {
-  MeetingId: number;
-  OrganizationID: number;
-  MeetingCode: string;
-  Title: string;
-  Description: string;
-  MeetingType: string;
-  Status: string;
-  ScheduledStartAt: string;
-  ScheduledEndAt: string | null;
-  TimeZoneId: string;
-  CreatedByExternalUserId: string;
-  CreatedByName: string;
-  CreatedByEmail: string;
-  RequireModeration: boolean;
-  AllowGuestAccess: boolean;
-  AllowQuestions: boolean;
-  AllowVoting: boolean;
-  StartedAt?: string | null;
-  EndedAt?: string | null;
-  CancelledAt?: string | null;
-  CreatedAt?: string;
-  UpdatedAt?: string;
+    meetingId: number;
+    organizationID: number;
+    meetingCode: string;
+    title: string;
+    description: string;
+    meetingType: string;
+    status: string;
+    scheduledStartAt: string;
+    scheduledEndAt: string | null;
+    timeZoneId: string;
+    createdByExternalUserId: string;
+    createdByName: string;
+    createdByEmail: string;
+    requireModeration: boolean;
+    allowGuestAccess: boolean;
+    allowQuestions: boolean;
+    allowVoting: boolean;
+    startedAt?: string | null;
+    endedAt?: string | null;
+    cancelledAt?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 @Component({
-  selector: 'app-meeting-dashboard',
-  templateUrl: './meeting-dashboard.component.html',
-  styleUrls: ['./meeting-dashboard.component.css']
+    selector: 'app-meeting-dashboard',
+    templateUrl: './meeting-dashboard.component.html',
+    styleUrls: ['./meeting-dashboard.component.css']
 })
 export class MeetingDashboardComponent implements OnInit {
+    meetings: Meeting[] = [];
+    filteredMeetings: Meeting[] = [];
+    selectedMeeting: Meeting | null = null;
 
-  meetings: Meeting[] = [];
-  filteredMeetings: Meeting[] = [];
-  selectedMeeting: Meeting | null = null;
 
-  organizationID: number = 0;
+    agendaItems: any[] = [];
+    originalAgendaIds: number[] = [];
 
-  loading: boolean = false;
-  saving: boolean = false;
+    newAgendaTitle = '';
+    newAgendaDescription = '';
 
-  errorMessage: string = '';
-  successMessage: string = '';
+    copyLinkMessage = '';
 
-  searchText: string = '';
-  activeFilter: string = 'All';
+    organizationID = 0;
+    organizationName = '';
+    organizationLogo = '';
+    userInfoID = 0;
+    employeeID = 0;
 
-  showForm: boolean = false;
-  isEditMode: boolean = false;
+    loggedInUser: any = {};
+    loggedInEmployee: any = null;
+    userRoleName = '';
 
-  meetingTypes: string[] = [
-    'General',
-    'Training',
-    'Review',
-    'Board Meeting',
-    'Town Hall',
-    'Other'
-  ];
+    loading = false;
+    saving = false;
+    profileLoading = false;
+    insightsLoading = false;
 
-  statuses: string[] = [
-    'Scheduled',
-    'Live',
-    'Completed',
-    'Cancelled'
-  ];
+    errorMessage = '';
+    successMessage = '';
+    profileMessage = '';
 
-  form: any = this.getEmptyForm();
+    searchText = '';
+    activeFilter = 'All';
+    showForm = false;
+    isEditMode = false;
+    sidebarCollapsed = false;
+    mobileSidebarOpen = false;
+    endTimeManuallyChanged = false;
+    editableStatuses: string[] = ['Scheduled', 'Live', 'Ended', 'Cancelled'];
 
-  constructor(private api: Api) { }
-
-  ngOnInit(): void {
-
-    this.organizationID = Number(
-      localStorage.getItem('currentOrgID') ||
-      localStorage.getItem('OrganizationID') ||
-      0
-    );
-
-    if (this.organizationID > 0) {
-      this.form.OrganizationID = this.organizationID;
-      this.loadMeetings();
-    } else {
-      this.errorMessage = 'Organization ID not found. Please select an organization.';
-    }
-  }
-
-  // Initial meeting form
-  private getEmptyForm(): any {
-    return {
-      MeetingId: 0,
-      OrganizationID: 0,
-      MeetingCode: '',
-      Title: '',
-      Description: '',
-      MeetingType: 'General',
-      Status: 'Scheduled',
-      ScheduledStartAt: this.toDateTimeLocal(new Date()),
-      ScheduledEndAt: '',
-      TimeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
-      CreatedByExternalUserId:
-        localStorage.getItem('UserID') ||
-        localStorage.getItem('userID') ||
-        localStorage.getItem('ExternalUserId') || '',
-      CreatedByName:
-        localStorage.getItem('UserName') ||
-        localStorage.getItem('userName') || '',
-      CreatedByEmail:
-        localStorage.getItem('Email') ||
-        localStorage.getItem('email') || '',
-      RequireModeration: false,
-      AllowGuestAccess: true,
-      AllowQuestions: true,
-      AllowVoting: false
+    meetingInsights: any = {
+        attendees: [],
+        agenda: [],
+        invitations: [],
+        questions: [],
+        answers: []
     };
-  }
 
-  // Load meetings from API
-  loadMeetings(): void {
+    meetingTypes: string[] = [
+        'General', 'Training', 'Review', 'Board Meeting', 'Town Hall', 'Other'
+    ];
 
-    if (!this.organizationID) {
-      return;
+    // Database constraint CK_Meetings_Status permits Scheduled, Live, Ended, Cancelled.
+    statuses: string[] = ['Scheduled', 'Live', 'Ended', 'Cancelled'];
+
+    form: any = this.getEmptyForm();
+
+    constructor(
+        private api: Api,
+        private authService: AuthService,
+        private router: Router
+    ) { }
+
+    ngOnInit(): void {
+        this.loadLoginContext();
     }
 
-    this.loading = true;
-    this.errorMessage = '';
+    openLiveMeeting(meeting: any): void {
 
-    const url = 'MeetingSelectAll?organizationID=' +
-      encodeURIComponent(String(this.organizationID));
+        if (!meeting || !meeting.meetingCode) {
+            return;
+        }
 
-    this.api.postUrlData(url, {}).subscribe(
-      (response: any) => {
+        this.router.navigate([
+            '/meeting/join',
+            meeting.meetingCode
+        ]);
 
-        this.meetings =
-          response && response.MeetingList
-            ? response.MeetingList
-            : [];
+    }
 
+    private loadLoginContext(): void {
+        try {
+            // Read the membership saved during login.
+            const storedMembership = sessionStorage.getItem('currentMembership');
+
+            if (!storedMembership) {
+                this.errorMessage = 'Login details were not found. Please sign in again.';
+                this.router.navigate(['/login']);
+                return;
+            }
+
+            const membership = JSON.parse(storedMembership);
+
+            // Map CAPS login membership to the dashboard user model.
+            this.loggedInUser = {
+                id: membership.UserInfoID,
+                userInfoID: membership.UserInfoID,
+                name: membership.UserName,
+                userName: membership.UserName,
+                email: membership.EmailID,
+                phoneNumber: membership.PhoneNumber,
+                loginType: membership.LoginType,
+                role: membership.UserRoleName,
+                externalUserId: membership.ExternalUserId || membership.UserInfoID
+            };
+
+            // Map membership IDs.
+            this.userInfoID = Number(membership.UserInfoID || 0);
+            this.employeeID = Number(membership.EmployeeID || 0);
+
+            // Map organization details.
+            const selectedOrgID = Number(membership.OrganizationID || 0);
+
+            this.organizationID = selectedOrgID;
+            this.organizationName = membership.OrganizationName || '';
+            this.userRoleName = membership.UserRoleName || '';
+
+            if (!this.userInfoID) {
+                this.errorMessage = 'CAPS UserInfoID is missing from the login membership.';
+                return;
+            }
+
+            if (!this.employeeID) {
+                this.profileMessage = 'Employee ID is missing from the login membership.';
+            }
+
+            if (!selectedOrgID) {
+                this.errorMessage = 'No organization is associated with your login.';
+                return;
+            }
+
+            // Keep the organization context available to existing CAPS services.
+            localStorage.setItem('currentOrgID', String(selectedOrgID));
+            localStorage.setItem('OrganizationID', String(selectedOrgID));
+            localStorage.setItem('currentOrgName', this.organizationName);
+
+            // Verify organization access and load dashboard data.
+            this.profileLoading = true;
+            this.verifyOrganizationAccess(selectedOrgID);
+
+        } catch (error) {
+            this.profileLoading = false;
+            console.error('Login context error:', error);
+            this.errorMessage = 'Unable to read your login membership. Please sign in again.';
+        }
+    }
+
+
+    addAgendaItem(): void {
+        const title = (this.newAgendaTitle || '').trim();
+
+        if (!title) {
+            return;
+        }
+
+        this.agendaItems.push({
+            agendaId: 0,
+            agendaTitle: title,
+            description: (this.newAgendaDescription || '').trim(),
+            displayOrder: this.agendaItems.length + 1,
+            status: 'Pending',
+            presenterAttendeeId: null
+        });
+
+        this.newAgendaTitle = '';
+        this.newAgendaDescription = '';
+    }
+
+    removeAgendaItem(index: number): void {
+        if (index < 0 || index >= this.agendaItems.length) {
+            return;
+        }
+
+        this.agendaItems.splice(index, 1);
+
+        this.agendaItems.forEach((item, i) => {
+            item.displayOrder = i + 1;
+        });
+    }
+
+    private loadAgendaItemsForEdit(meetingId: number): void {
+        this.api.postUrlData(
+            'MeetingAgendaSelectAllByMeetingID?meetingId=' +
+            encodeURIComponent(String(meetingId)),
+            {}
+        ).subscribe(
+            (response: any) => {
+                const rows = response &&
+                    (response.meetingAgendaList || response.MeetingAgendaList);
+
+                this.agendaItems = (Array.isArray(rows) ? rows : []).map(
+                    (item: any) => ({
+                        agendaId: Number(item.agendaId || item.AgendaId || 0),
+                        agendaTitle: item.agendaTitle || item.AgendaTitle || '',
+                        description: item.description || item.Description || '',
+                        displayOrder: Number(item.displayOrder || item.DisplayOrder || 0),
+                        status: item.status || item.Status || 'Pending',
+                        presenterAttendeeId:
+                            item.presenterAttendeeId || item.PresenterAttendeeId || null
+                    })
+                );
+
+                this.originalAgendaIds = this.agendaItems
+                    .filter(item => item.agendaId > 0)
+                    .map(item => item.agendaId);
+            },
+            (error: any) => {
+                console.error('Agenda loading error:', error);
+                this.agendaItems = [];
+                this.originalAgendaIds = [];
+                this.errorMessage = 'Unable to load existing meeting agenda.';
+            }
+        );
+    }
+
+
+    private saveAgendaItems(meetingId: number, onComplete: () => void): void {
+
+        const requests: any[] = [];
+
+        // Insert new agenda items or update existing ones.
+        this.agendaItems.forEach((item: any, index: number) => {
+
+            const payload = {
+                AgendaId: Number(item.agendaId || 0),
+                MeetingId: meetingId,
+                AgendaTitle: item.agendaTitle,
+                Description: item.description || null,
+                DisplayOrder: index + 1,
+                Status: item.status || 'Pending',
+                PresenterAttendeeId: item.presenterAttendeeId || null,
+                CreatedAt: new Date().toISOString(),
+                UpdatedAt: new Date().toISOString()
+            };
+
+            if (item.agendaId > 0) {
+                requests.push(
+                    this.api.postUrlData('MeetingAgendaUpdate', payload)
+                );
+            } else {
+                requests.push(
+                    this.api.postUrlData('MeetingAgendaInsert', payload)
+                );
+            }
+        });
+
+        // Delete agenda items removed during editing.
+        const currentIds = this.agendaItems
+            .filter((item: any) => item.agendaId > 0)
+            .map((item: any) => item.agendaId);
+
+        const deletedIds = this.originalAgendaIds.filter(
+            (id: number) => currentIds.indexOf(id) === -1
+        );
+
+        deletedIds.forEach((id: number) => {
+            requests.push(
+                this.api.postUrlData(
+                    'MeetingAgendaDelete?agendaId=' +
+                    encodeURIComponent(String(id)),
+                    {}
+                )
+            );
+        });
+
+        if (!requests.length) {
+            onComplete();
+            return;
+        }
+
+        forkJoin(requests).subscribe(
+            () => onComplete(),
+            (error: any) => {
+                console.error('Agenda save error:', error);
+                this.saving = false;
+                this.errorMessage =
+                    'Meeting was saved, but some agenda items could not be saved. Please check the agenda and retry.';
+            }
+        );
+    }
+
+
+
+    getMeetingLink(meeting: Meeting): string {
+        if (!meeting || !meeting.meetingCode) {
+            return '';
+        }
+
+        return window.location.origin +
+            '/meeting/join/' +
+            encodeURIComponent(meeting.meetingCode);
+    }
+
+
+    copyMeetingInvitation(meeting: any): void {
+
+        if (!meeting) {
+            return;
+        }
+
+        const agenda = this.meetingInsights.agenda || [];
+
+        const organizationName =
+            meeting.organizationName ||
+            this.organizationName ||
+            '';
+
+        const meetingDate = meeting.scheduledStartAt
+            ? new Date(meeting.scheduledStartAt).toLocaleDateString(
+                'en-GB',
+                {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                }
+            )
+            : 'Not specified';
+
+        const agendaText = agenda.length
+            ? agenda.map((item: any, index: number) => {
+                const title =
+                    item.agendaTitle ||
+                    item.AgendaTitle ||
+                    item.title ||
+                    item.Title ||
+                    'Untitled Agenda';
+
+                return `${index + 1}. ${title}`;
+            }).join('\n')
+            : 'Agenda will be shared soon.';
+
+        const meetingLink = this.getMeetingLink(meeting);
+
+        const invitationText =
+            'CAPS.AI – Meeting Invitation\n\n' +
+
+            'Meeting: ' + meeting.title + '\n\n' +
+
+            'Organization: ' + organizationName + '\n\n' +
+
+            'Date: ' + meetingDate + '\n\n' +
+
+            'Meeting Agenda:\n\n' +
+            agendaText + '\n\n' +
+
+            'Join Meeting:\n\n' +
+            meetingLink;
+
+        this.copyTextToClipboard(invitationText);
+    }
+
+    private copyTextToClipboard(text: string): void {
+
+        const clipboard = navigator.clipboard;
+
+        if (clipboard && clipboard.writeText) {
+
+            clipboard.writeText(text).then(
+                () => {
+                    this.copyLinkMessage = 'Meeting invitation copied successfully!';
+                },
+                () => {
+                    this.copyTextFallback(text);
+                }
+            );
+
+        } else {
+            this.copyTextFallback(text);
+        }
+    }
+
+    private copyTextFallback(text: string): void {
+
+        const textArea = document.createElement('textarea');
+
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        textArea.style.top = '0';
+
+        document.body.appendChild(textArea);
+
+        textArea.focus();
+        textArea.select();
+
+        try {
+            const copied = document.execCommand('copy');
+
+            this.copyLinkMessage = copied
+                ? 'Meeting invitation copied successfully!'
+                : 'Unable to copy meeting invitation.';
+        } catch (error) {
+            this.copyLinkMessage = 'Unable to copy meeting invitation.';
+        }
+
+        document.body.removeChild(textArea);
+    }
+    copyMeetingLink(meeting: any): void {
+        const meetingLink = this.getMeetingLink(meeting);
+
+        if (!meetingLink) {
+            this.copyLinkMessage = 'Meeting link is not available.';
+            return;
+        }
+
+        const clipboard = (navigator as any).clipboard;
+
+        if (clipboard && clipboard.writeText) {
+            clipboard.writeText(meetingLink).then(
+                () => {
+                    this.copyLinkMessage = 'Meeting link copied successfully!';
+                },
+                () => {
+                    this.copyLinkFallback(meetingLink);
+                }
+            );
+        } else {
+            this.copyLinkFallback(meetingLink);
+        }
+    }
+
+    private copyLinkFallback(link: string): void {
+        const textArea = document.createElement('textarea');
+
+        textArea.value = link;
+        textArea.style.position = 'fixed';
+        textArea.style.opacity = '0';
+
+        document.body.appendChild(textArea);
+        textArea.select();
+
+        try {
+            const copied = document.execCommand('copy');
+
+            this.copyLinkMessage = copied
+                ? 'Meeting link copied successfully!'
+                : 'Unable to copy meeting link.';
+        } catch (error) {
+            this.copyLinkMessage = 'Unable to copy meeting link.';
+        }
+
+        document.body.removeChild(textArea);
+    }
+
+    private verifyOrganizationAccess(selectedOrgID: number): void {
+
+        // Organization membership was already returned by the successful login API.
+        // Use that membership as the dashboard's initial organization context.
+
+        if (!selectedOrgID || selectedOrgID <= 0) {
+            this.profileLoading = false;
+            this.errorMessage = 'A valid organization is required.';
+            return;
+        }
+
+        this.organizationID = selectedOrgID;
+
+        this.organizationName =
+            this.loggedInUser.organizationName ||
+            localStorage.getItem('currentOrgName') ||
+            'Organization';
+
+        this.profileLoading = false;
+        this.errorMessage = '';
+
+        localStorage.setItem('currentOrgID', String(this.organizationID));
+        localStorage.setItem('OrganizationID', String(this.organizationID));
+        localStorage.setItem('currentOrgName', this.organizationName);
+
+        this.form = this.getEmptyForm();
+
+        this.loadEmployeeDetails();
+        this.loadMeetings();
+    }
+
+    private loadEmployeeDetails(): void {
+        this.api.capsAIpostUrlData(
+            'EmployeeSelectAllByOrganizationID?organizationID=' + encodeURIComponent(String(this.organizationID)),
+            {}
+        ).subscribe(
+            (response: any) => {
+                const rows = response && (response.employeeList || response.EmployeeList);
+                const employees = Array.isArray(rows) ? rows : [];
+
+                let employee = employees.find((item: any) =>
+                    Number(item.employeeID !== undefined ? item.employeeID : item.EmployeeID) === this.employeeID
+                );
+
+                if (!employee && this.loggedInUser.email) {
+                    const loginEmail = String(this.loggedInUser.email).toLowerCase();
+                    employee = employees.find((item: any) =>
+                        String(item.emailAddress || item.EmailAddress || '').toLowerCase() === loginEmail
+                    );
+                }
+
+                this.loggedInEmployee = employee || null;
+
+                if (employee) {
+                    const roleID = Number(employee.userRoleID !== undefined ? employee.userRoleID : employee.UserRoleID) || 0;
+                    if (roleID > 0) {
+                        this.loadUserRoles(roleID);
+                    }
+                } else {
+                    this.profileMessage = 'Login profile loaded. No matching employee record was found in this organization.';
+                }
+            },
+            (error: any) => {
+                console.error('Employee lookup failed:', error);
+                this.profileMessage = 'Login profile loaded; employee details could not be retrieved.';
+            }
+        );
+    }
+
+    private loadUserRoles(roleID: number): void {
+        this.api.capsAIpostUrlData(
+            'UserRoleSelectAllByOrganizationID?organizationID=' + encodeURIComponent(String(this.organizationID)),
+            {}
+        ).subscribe(
+            (response: any) => {
+                const rows = response && (response.userRoleList || response.UserRoleList);
+                const roles = Array.isArray(rows) ? rows : [];
+                const role = roles.find((item: any) =>
+                    Number(item.userRoleID !== undefined ? item.userRoleID : item.UserRoleID) === roleID
+                );
+                this.userRoleName = role ? (role.name || role.Name || '') : '';
+            },
+            (error: any) => {
+                console.error('Role lookup failed:', error);
+            }
+        );
+    }
+
+    get displayName(): string {
+        return (this.loggedInEmployee && (this.loggedInEmployee.fullName || this.loggedInEmployee.FullName)) ||
+            this.loggedInUser.name || this.loggedInUser.userName || 'CAPS User';
+    }
+
+    get displayEmail(): string {
+        return (this.loggedInEmployee && (this.loggedInEmployee.emailAddress || this.loggedInEmployee.EmailAddress)) ||
+            this.loggedInUser.email || '';
+    }
+
+    get displayJobTitle(): string {
+        return (this.loggedInEmployee && (this.loggedInEmployee.jobTitle || this.loggedInEmployee.JobTitle)) || '';
+    }
+
+    get displayRole(): string {
+        return this.userRoleName || this.loggedInUser.role || 'Workspace Member';
+    }
+
+    get avatarInitial(): string {
+        return this.displayName ? this.displayName.charAt(0).toUpperCase() : 'U';
+    }
+
+    private getEmptyForm(): any {
+        const externalUserID =
+            localStorage.getItem('ExternalUserId') ||
+            this.loggedInUser.externalUserId ||
+            this.loggedInUser.ExternalUserId ||
+            (this.loggedInUser.id !== undefined ? String(this.loggedInUser.id) : '');
+
+        return {
+            meetingId: 0,
+            organizationID: this.organizationID || 0,
+            meetingCode: '',
+            title: '',
+            description: '',
+            meetingType: 'General',
+            status: 'Scheduled',
+            scheduledStartAt: this.toDateTimeLocal(new Date()),
+            scheduledEndAt: this.toDateTimeLocal(new Date(Date.now() + 60 * 60 * 1000)),
+            timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+            createdByExternalUserId: externalUserID,
+            createdByName: this.displayName,
+            createdByEmail: this.displayEmail,
+            requireModeration: false,
+            allowGuestAccess: true,
+            allowQuestions: true,
+            allowVoting: false
+        };
+    }
+
+    loadMeetings(): void {
+        if (!this.organizationID || this.organizationID <= 0) {
+            this.errorMessage = 'A valid organization is required to load meetings.';
+            return;
+        }
+
+        this.loading = true;
+        this.errorMessage = '';
+
+        this.api.postUrlData(
+            'MeetingSelectAll?organizationID=' + encodeURIComponent(String(this.organizationID)),
+            {}
+        ).subscribe(
+            (response: any) => {
+                const rows = response && (response.meetingList || response.MeetingList);
+                this.meetings = (Array.isArray(rows) ? rows : [])
+                    .map((item: any) => this.normalizeMeeting(item))
+                    .filter((item: Meeting) => item.organizationID === this.organizationID);
+                this.loading = false;
+                this.applyFilters();
+            },
+            (error: any) => {
+                console.error('MeetingSelectAll API error:', error);
+                this.loading = false;
+                this.errorMessage = this.getErrorMessage(error, 'Unable to load meetings.');
+            }
+        );
+    }
+
+    private normalizeMeeting(item: any): Meeting {
+        return {
+            meetingId: Number(item.meetingId !== undefined ? item.meetingId : item.MeetingId) || 0,
+            organizationID: Number(item.organizationID !== undefined ? item.organizationID : item.OrganizationID) || 0,
+            meetingCode: item.meetingCode || item.MeetingCode || '',
+            title: item.title || item.Title || '',
+            description: item.description || item.Description || '',
+            meetingType: item.meetingType || item.MeetingType || 'General',
+            status: item.status || item.Status || 'Scheduled',
+            scheduledStartAt: item.scheduledStartAt || item.ScheduledStartAt || '',
+            scheduledEndAt: item.scheduledEndAt || item.ScheduledEndAt || null,
+            timeZoneId: item.timeZoneId || item.TimeZoneId || 'Asia/Kolkata',
+            createdByExternalUserId: item.createdByExternalUserId || item.CreatedByExternalUserId || '',
+            createdByName: item.createdByName || item.CreatedByName || '',
+            createdByEmail: item.createdByEmail || item.CreatedByEmail || '',
+            requireModeration: !!(item.requireModeration !== undefined ? item.requireModeration : item.RequireModeration),
+            allowGuestAccess: !!(item.allowGuestAccess !== undefined ? item.allowGuestAccess : item.AllowGuestAccess),
+            allowQuestions: !!(item.allowQuestions !== undefined ? item.allowQuestions : item.AllowQuestions),
+            allowVoting: !!(item.allowVoting !== undefined ? item.allowVoting : item.AllowVoting),
+            startedAt: item.startedAt || item.StartedAt || null,
+            endedAt: item.endedAt || item.EndedAt || null,
+            cancelledAt: item.cancelledAt || item.CancelledAt || null,
+            createdAt: item.createdAt || item.CreatedAt || '',
+            updatedAt: item.updatedAt || item.UpdatedAt || ''
+        };
+    }
+
+    applyFilters(): void {
+        const search = (this.searchText || '').trim().toLowerCase();
+
+        this.filteredMeetings = this.meetings.filter((meeting: Meeting) => {
+            const matchesSearch = !search ||
+                (meeting.title || '').toLowerCase().indexOf(search) >= 0 ||
+                (meeting.meetingCode || '').toLowerCase().indexOf(search) >= 0 ||
+                (meeting.meetingType || '').toLowerCase().indexOf(search) >= 0 ||
+                (meeting.createdByName || '').toLowerCase().indexOf(search) >= 0;
+
+            const status = (meeting.status || '').toLowerCase();
+            let matchesFilter = true;
+
+            if (this.activeFilter === 'Upcoming') {
+                matchesFilter = status === 'scheduled' || status === 'upcoming';
+            } else if (this.activeFilter === 'Live') {
+                matchesFilter = status === 'live';
+            } else if (this.activeFilter === 'Ended') {
+                matchesFilter = status === 'ended';
+            } else if (this.activeFilter === 'Cancelled') {
+                matchesFilter = status === 'cancelled';
+            }
+
+            return matchesSearch && matchesFilter;
+        });
+
+        this.filteredMeetings.sort((a: Meeting, b: Meeting) => {
+            const first = new Date(a.scheduledStartAt).getTime() || 0;
+            const second = new Date(b.scheduledStartAt).getTime() || 0;
+            return first - second;
+        });
+    }
+
+    setFilter(filter: string): void {
+        this.activeFilter = filter;
         this.applyFilters();
-        this.loading = false;
-      },
-      (error: any) => {
-        this.loading = false;
-        this.errorMessage = this.getErrorMessage(
-          error,
-          'Unable to load meetings.'
+    }
+
+    openCreateForm(): void {
+        this.isEditMode = false;
+        this.selectedMeeting = null;
+        this.form = this.getEmptyForm();
+        this.endTimeManuallyChanged = false;
+        this.form.status = 'Scheduled';
+        this.form.organizationID = this.organizationID;
+        this.form.meetingCode = this.generateMeetingCode();
+        this.showForm = true;
+        this.clearMessages();
+        this.agendaItems = [];
+        this.originalAgendaIds = [];
+        this.newAgendaTitle = '';
+        this.newAgendaDescription = '';
+    }
+
+    openEditForm(meeting: Meeting): void {
+        this.isEditMode = true;
+        this.selectedMeeting = meeting;
+        this.endTimeManuallyChanged = true;
+        this.form = {
+            meetingId: meeting.meetingId,
+            organizationID: meeting.organizationID || this.organizationID,
+            meetingCode: meeting.meetingCode || '',
+            title: meeting.title || '',
+            description: meeting.description || '',
+            meetingType: meeting.meetingType || 'General',
+            // Preserve lifecycle status while editing ordinary meeting details.
+            status: meeting.status || 'Scheduled',
+            scheduledStartAt: this.toDateTimeLocal(meeting.scheduledStartAt),
+            scheduledEndAt: meeting.scheduledEndAt ? this.toDateTimeLocal(meeting.scheduledEndAt) : '',
+            timeZoneId: meeting.timeZoneId || 'Asia/Kolkata',
+            createdByExternalUserId: meeting.createdByExternalUserId || '',
+            createdByName: meeting.createdByName || '',
+            createdByEmail: meeting.createdByEmail || '',
+            requireModeration: !!meeting.requireModeration,
+            allowGuestAccess: !!meeting.allowGuestAccess,
+            allowQuestions: !!meeting.allowQuestions,
+            allowVoting: !!meeting.allowVoting
+        };
+        this.agendaItems = [];
+        this.originalAgendaIds = [];
+        this.newAgendaTitle = '';
+        this.newAgendaDescription = '';
+
+        this.showForm = true;
+        this.clearMessages();
+
+        this.loadAgendaItemsForEdit(meeting.meetingId);
+    }
+
+    onStartDateTimeChanged(): void {
+        if (!this.endTimeManuallyChanged && this.form.scheduledStartAt) {
+            const start = new Date(this.form.scheduledStartAt);
+            if (!isNaN(start.getTime())) {
+                this.form.scheduledEndAt = this.toDateTimeLocal(
+                    new Date(start.getTime() + 60 * 60 * 1000)
+                );
+            }
+        }
+    }
+
+    onEndDateTimeChanged(): void {
+        this.endTimeManuallyChanged = true;
+    }
+
+    get canChangeStatus(): boolean {
+        const status = String(this.form.status || '').toLowerCase();
+        return status === 'scheduled' || status === 'live';
+    }
+
+    getStatusOptions(): string[] {
+        const status = String(this.form.status || '').toLowerCase();
+        if (status === 'scheduled') { return ['Scheduled', 'Live', 'Cancelled']; }
+        if (status === 'live') { return ['Live', 'Ended', 'Cancelled']; }
+        return [this.form.status || 'Scheduled'];
+    }
+
+    closeForm(): void {
+        if (!this.saving) {
+            this.showForm = false;
+        }
+    }
+
+
+    saveMeeting(): void {
+        this.clearMessages();
+
+        // 1. Validate meeting details
+        if (!this.form.title || !this.form.title.trim()) {
+            this.errorMessage = 'Please enter a meeting title.';
+            return;
+        }
+
+        if (!this.form.scheduledStartAt) {
+            this.errorMessage = 'Please select meeting start date and time.';
+            return;
+        }
+
+        if (
+            !this.form.createdByExternalUserId ||
+            !String(this.form.createdByExternalUserId).trim()
+        ) {
+            this.errorMessage =
+                'Organizer external user ID is required. Check the CAPS login identity mapping.';
+            return;
+        }
+
+        if (
+            this.form.scheduledEndAt &&
+            new Date(this.form.scheduledEndAt).getTime() <=
+            new Date(this.form.scheduledStartAt).getTime()
+        ) {
+            this.errorMessage =
+                'Meeting end date and time must be later than the start date and time.';
+            return;
+        }
+
+        // 2. Get organizer identity
+        const organizerExternalUserID =
+            localStorage.getItem('ExternalUserId') ||
+            this.loggedInUser.externalUserId ||
+            this.loggedInUser.ExternalUserId ||
+            (
+                this.loggedInUser.id !== undefined
+                    ? String(this.loggedInUser.id)
+                    : ''
+            );
+
+        if (
+            !organizerExternalUserID ||
+            !String(organizerExternalUserID).trim()
+        ) {
+            this.errorMessage =
+                'Your CAPS login is missing the external user identity mapping. Please contact the administrator.';
+            return;
+        }
+
+        // 3. Prepare meeting payload
+        const payload: any = {
+            MeetingId: this.isEditMode
+                ? Number(this.form.meetingId)
+                : 0,
+
+            OrganizationID: Number(this.organizationID),
+            MeetingCode: this.form.meetingCode || this.generateMeetingCode(),
+            Title: this.form.title.trim(),
+            Description: this.form.description || '',
+            MeetingType: this.form.meetingType || 'General',
+            Status: this.isEditMode
+                ? (this.form.status || 'Scheduled')
+                : 'Scheduled',
+
+            ScheduledStartAt: this.toApiDateTime(
+                this.form.scheduledStartAt
+            ),
+
+            ScheduledEndAt: this.form.scheduledEndAt
+                ? this.toApiDateTime(this.form.scheduledEndAt)
+                : null,
+
+            TimeZoneId: this.form.timeZoneId || 'Asia/Kolkata',
+
+            CreatedByExternalUserId: String(
+                organizerExternalUserID
+            ).trim(),
+
+            CreatedByName: this.displayName || '',
+            CreatedByEmail: this.displayEmail || '',
+
+            RequireModeration: !!this.form.requireModeration,
+            AllowGuestAccess: !!this.form.allowGuestAccess,
+            AllowQuestions: !!this.form.allowQuestions,
+            AllowVoting: !!this.form.allowVoting
+        };
+
+        // 4. Save meeting
+        this.saving = true;
+
+        const endpoint = this.isEditMode
+            ? 'MeetingUpdate'
+            : 'MeetingInsert';
+
+        this.api.postUrlData(endpoint, payload).subscribe(
+
+            (response: any) => {
+
+                // 5. Get MeetingId from API response
+                const meetingId = Number(
+                    response &&
+                    (
+                        response.MeetingId ||
+                        response.meetingId
+                    )
+                ) || Number(this.form.meetingId || 0);
+
+                if (!meetingId || meetingId <= 0) {
+                    this.saving = false;
+                    this.errorMessage =
+                        'Meeting was saved, but MeetingId was not returned by the API.';
+                    return;
+                }
+
+                // Preserve the ID if agenda saving needs to be retried.
+                this.form.meetingId = meetingId;
+
+                // 6. Save agenda items against the MeetingId
+                this.saveAgendaItems(meetingId, () => {
+
+                    // 7. Everything saved successfully
+                    this.saving = false;
+                    this.showForm = false;
+
+                    this.successMessage = this.isEditMode
+                        ? 'Meeting and agenda updated successfully.'
+                        : 'Meeting and agenda created successfully.';
+
+                    // Reset agenda state
+                    this.originalAgendaIds = [];
+                    this.agendaItems = [];
+                    this.newAgendaTitle = '';
+                    this.newAgendaDescription = '';
+
+                    // Refresh meeting list
+                    this.loadMeetings();
+                });
+            },
+
+            (error: any) => {
+                this.saving = false;
+
+                this.errorMessage = this.getErrorMessage(
+                    error,
+                    'Unable to save meeting.'
+                );
+            }
         );
-      }
-    );
-  }
-
-  // Search and status filtering
-  applyFilters(): void {
-
-    const search = (this.searchText || '').trim().toLowerCase();
-
-    this.filteredMeetings = this.meetings.filter((meeting: Meeting) => {
-
-      const matchesSearch =
-        !search ||
-        (meeting.Title || '').toLowerCase().indexOf(search) >= 0 ||
-        (meeting.MeetingCode || '').toLowerCase().indexOf(search) >= 0 ||
-        (meeting.MeetingType || '').toLowerCase().indexOf(search) >= 0 ||
-        (meeting.CreatedByName || '').toLowerCase().indexOf(search) >= 0;
-
-      const status = (meeting.Status || '').toLowerCase();
-
-      let matchesFilter = true;
-
-      if (this.activeFilter === 'Upcoming') {
-        matchesFilter = status === 'scheduled' || status === 'upcoming';
-      } else if (this.activeFilter === 'Live') {
-        matchesFilter = status === 'live';
-      } else if (this.activeFilter === 'Completed') {
-        matchesFilter = status === 'completed' || status === 'ended';
-      } else if (this.activeFilter === 'Cancelled') {
-        matchesFilter = status === 'cancelled';
-      }
-
-      return matchesSearch && matchesFilter;
-    });
-
-    this.filteredMeetings.sort((a: Meeting, b: Meeting) =>
-      new Date(a.ScheduledStartAt).getTime() -
-      new Date(b.ScheduledStartAt).getTime()
-    );
-  }
-
-  setFilter(filter: string): void {
-    this.activeFilter = filter;
-    this.applyFilters();
-  }
-
-  // Open create form
-  openCreateForm(): void {
-
-    this.isEditMode = false;
-    this.selectedMeeting = null;
-
-    this.form = this.getEmptyForm();
-    this.form.OrganizationID = this.organizationID;
-    this.form.MeetingCode = this.generateMeetingCode();
-
-    this.showForm = true;
-    this.clearMessages();
-  }
-
-  // Open edit form
-  openEditForm(meeting: Meeting): void {
-
-    this.isEditMode = true;
-    this.selectedMeeting = meeting;
-
-    this.form = {
-      MeetingId: meeting.MeetingId,
-      OrganizationID: meeting.OrganizationID || this.organizationID,
-      MeetingCode: meeting.MeetingCode || '',
-      Title: meeting.Title || '',
-      Description: meeting.Description || '',
-      MeetingType: meeting.MeetingType || 'General',
-      Status: meeting.Status || 'Scheduled',
-      ScheduledStartAt: this.toDateTimeLocal(meeting.ScheduledStartAt),
-      ScheduledEndAt: meeting.ScheduledEndAt
-        ? this.toDateTimeLocal(meeting.ScheduledEndAt)
-        : '',
-      TimeZoneId: meeting.TimeZoneId || 'Asia/Kolkata',
-      CreatedByExternalUserId: meeting.CreatedByExternalUserId || '',
-      CreatedByName: meeting.CreatedByName || '',
-      CreatedByEmail: meeting.CreatedByEmail || '',
-      RequireModeration: !!meeting.RequireModeration,
-      AllowGuestAccess: !!meeting.AllowGuestAccess,
-      AllowQuestions: !!meeting.AllowQuestions,
-      AllowVoting: !!meeting.AllowVoting
-    };
-
-    this.showForm = true;
-    this.clearMessages();
-  }
-
-  closeForm(): void {
-    if (!this.saving) {
-      this.showForm = false;
-    }
-  }
-
-  // Insert or update meeting
-  saveMeeting(): void {
-
-    if (!this.form.Title || !this.form.Title.trim()) {
-      this.errorMessage = 'Please enter a meeting title.';
-      return;
     }
 
-    if (!this.form.ScheduledStartAt) {
-      this.errorMessage = 'Please select meeting start date and time.';
-      return;
+
+    logout(): void {
+        const confirmLogout = confirm('Are you sure you want to logout?');
+
+        if (!confirmLogout) {
+            return;
+        }
+
+        // Clear CAPS authentication session
+        this.authService.logout();
+
+        // Clear Meeting Dashboard / CAPS user context
+        localStorage.removeItem('user');
+        localStorage.removeItem('UserInfoID');
+        localStorage.removeItem('FeedbackEmployee');
+        localStorage.removeItem('ExternalUserId');
+        localStorage.removeItem('currentOrgID');
+        localStorage.removeItem('OrganizationID');
+        localStorage.removeItem('currentOrgName');
+
+        // Redirect to login page
+        this.router.navigate(['/login']);
     }
 
-    if (!this.form.CreatedByExternalUserId) {
-      this.errorMessage = 'Created By User ID is missing.';
-      return;
-    }
+    deleteMeeting(meeting: Meeting): void {
+        if (!confirm('Delete "' + meeting.title + '"?')) {
+            return;
+        }
 
-    const payload: any = {
-      MeetingId: this.isEditMode ? Number(this.form.MeetingId) : 0,
-      OrganizationID: Number(this.organizationID),
-      MeetingCode: this.form.MeetingCode || this.generateMeetingCode(),
-      Title: this.form.Title.trim(),
-      Description: this.form.Description || '',
-      MeetingType: this.form.MeetingType || 'General',
-      Status: this.form.Status || 'Scheduled',
-      ScheduledStartAt: new Date(this.form.ScheduledStartAt).toISOString(),
-      ScheduledEndAt: this.form.ScheduledEndAt
-        ? new Date(this.form.ScheduledEndAt).toISOString()
-        : null,
-      TimeZoneId: this.form.TimeZoneId || 'Asia/Kolkata',
-      CreatedByExternalUserId: this.form.CreatedByExternalUserId,
-      CreatedByName: this.form.CreatedByName || '',
-      CreatedByEmail: this.form.CreatedByEmail || '',
-      RequireModeration: !!this.form.RequireModeration,
-      AllowGuestAccess: !!this.form.AllowGuestAccess,
-      AllowQuestions: !!this.form.AllowQuestions,
-      AllowVoting: !!this.form.AllowVoting
-    };
+        const url = 'MeetingDelete?meetingId=' + encodeURIComponent(String(meeting.meetingId));
 
-    this.saving = true;
-    this.errorMessage = '';
-
-    const endpoint = this.isEditMode
-      ? 'MeetingUpdate'
-      : 'MeetingInsert';
-
-    this.api.postUrlData(endpoint, payload).subscribe(
-      (response: any) => {
-
-        this.saving = false;
-        this.showForm = false;
-
-        this.successMessage = this.isEditMode
-          ? 'Meeting updated successfully.'
-          : 'Meeting created successfully.';
-
-        this.loadMeetings();
-      },
-      (error: any) => {
-
-        this.saving = false;
-
-        this.errorMessage = this.getErrorMessage(
-          error,
-          'Unable to save meeting.'
+        this.api.postUrlData(url, {}).subscribe(
+            () => {
+                this.successMessage = 'Meeting deleted successfully.';
+                if (this.selectedMeeting && this.selectedMeeting.meetingId === meeting.meetingId) {
+                    this.selectedMeeting = null;
+                }
+                this.loadMeetings();
+            },
+            (error: any) => {
+                this.errorMessage = this.getErrorMessage(error, 'Unable to delete meeting.');
+            }
         );
-      }
-    );
-  }
-
-  // Delete meeting
-  deleteMeeting(meeting: Meeting): void {
-
-    if (!confirm('Delete "' + meeting.Title + '"?')) {
-      return;
     }
 
-    const url = 'MeetingDelete?meetingId=' +
-      encodeURIComponent(String(meeting.MeetingId));
+    viewMeeting(meeting: Meeting): void {
+        this.selectedMeeting = meeting;
+        this.resetMeetingInsights();
+        this.loadMeetingInsights(meeting.meetingId);
+    }
 
-    this.api.postUrlData(url, {}).subscribe(
-      (response: any) => {
-        this.successMessage = 'Meeting deleted successfully.';
-        this.loadMeetings();
-      },
-      (error: any) => {
-        this.errorMessage = this.getErrorMessage(
-          error,
-          'Unable to delete meeting.'
+    private resetMeetingInsights(): void {
+        this.meetingInsights = {
+            attendees: [],
+            agenda: [],
+            invitations: [],
+            questions: [],
+            answers: []
+        };
+    }
+
+    private loadMeetingInsights(meetingId: number): void {
+        this.insightsLoading = true;
+
+        // Array form is compatible with older RxJS versions commonly used by Angular 8.
+        forkJoin([
+            this.api.postUrlData(
+                'MeetingAttendeeSelectAllByMeetingId?meetingId=' + encodeURIComponent(String(meetingId)), {}
+            ),
+            this.api.postUrlData(
+                'MeetingAgendaSelectAllByMeetingID?meetingId=' + encodeURIComponent(String(meetingId)), {}
+            ),
+            this.api.postUrlData(
+                'MeetingInvitationSelectAllByMeetingId?meetingId=' + encodeURIComponent(String(meetingId)), {}
+            ),
+            this.api.postUrlData(
+                'MeetingQuestionSelectAllByMeetingID?meetingId=' + encodeURIComponent(String(meetingId)), {}
+            ),
+            this.api.postUrlData(
+                'MeetingQuestionAnswerSelectAllByMeetingID?meetingId=' + encodeURIComponent(String(meetingId)), {}
+            )
+        ]).subscribe(
+            (result: any[]) => {
+                this.meetingInsights.attendees = this.readList(result[0], 'meetingAttendeeList', 'MeetingAttendeeList');
+                this.meetingInsights.agenda = this.readList(result[1], 'meetingAgendaList', 'MeetingAgendaList');
+                this.meetingInsights.invitations = this.readList(result[2], 'meetingInvitationList', 'MeetingInvitationList');
+                this.meetingInsights.questions = this.readList(result[3], 'meetingQuestionList', 'MeetingQuestionList');
+                this.meetingInsights.answers = this.readList(result[4], 'meetingQuestionAnswerList', 'MeetingQuestionAnswerList');
+                this.insightsLoading = false;
+            },
+            (error: any) => {
+                console.error('Meeting insights error:', error);
+                this.insightsLoading = false;
+                this.profileMessage = 'Some meeting activity details could not be loaded.';
+            }
         );
-      }
-    );
-  }
-
-  // View meeting details
-  viewMeeting(meeting: Meeting): void {
-    this.selectedMeeting = meeting;
-  }
-
-  closeDetails(): void {
-    this.selectedMeeting = null;
-  }
-
-  // Dashboard counters
-  getCount(filter: string): number {
-
-    if (filter === 'All') {
-      return this.meetings.length;
     }
 
-    return this.meetings.filter((meeting: Meeting) => {
-
-      const status = (meeting.Status || '').toLowerCase();
-
-      if (filter === 'Upcoming') {
-        return status === 'scheduled' || status === 'upcoming';
-      }
-
-      if (filter === 'Live') {
-        return status === 'live';
-      }
-
-      if (filter === 'Completed') {
-        return status === 'completed' || status === 'ended';
-      }
-
-      if (filter === 'Cancelled') {
-        return status === 'cancelled';
-      }
-
-      return false;
-    }).length;
-  }
-
-  getStatusClass(status: string): string {
-
-    const value = (status || '').toLowerCase();
-
-    if (value === 'live') {
-      return 'status-live';
+    private readList(response: any, camelKey: string, pascalKey: string): any[] {
+        const rows = response && (response[camelKey] || response[pascalKey]);
+        return Array.isArray(rows) ? rows : [];
     }
 
-    if (value === 'completed' || value === 'ended') {
-      return 'status-completed';
+    closeDetails(): void {
+        this.selectedMeeting = null;
+        this.resetMeetingInsights();
     }
 
-    if (value === 'cancelled') {
-      return 'status-cancelled';
+    getCount(filter: string): number {
+        if (filter === 'All') {
+            return this.meetings.length;
+        }
+
+        return this.meetings.filter((meeting: Meeting) => {
+            const status = (meeting.status || '').toLowerCase();
+            if (filter === 'Upcoming') {
+                return status === 'scheduled' || status === 'upcoming';
+            }
+            if (filter === 'Live') {
+                return status === 'live';
+            }
+            if (filter === 'Ended') {
+                return status === 'ended';
+            }
+            if (filter === 'Cancelled') {
+                return status === 'cancelled';
+            }
+            return false;
+        }).length;
     }
 
-    return 'status-scheduled';
-  }
-
-  // Date formatting
-  formatDate(value: string): string {
-
-    if (!value) {
-      return '—';
+    getStatusClass(status: string): string {
+        const value = (status || '').toLowerCase();
+        if (value === 'live') { return 'status-live'; }
+        if (value === 'ended') { return 'status-ended'; }
+        if (value === 'cancelled') { return 'status-cancelled'; }
+        return 'status-scheduled';
     }
 
-    const date = new Date(value);
-
-    if (isNaN(date.getTime())) {
-      return '—';
+    formatDate(value: string): string {
+        if (!value) { return '—'; }
+        const date = new Date(value);
+        if (isNaN(date.getTime())) { return '—'; }
+        return date.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
     }
 
-    return date.toLocaleDateString([], {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  }
-
-  formatTime(value: string): string {
-
-    if (!value) {
-      return '—';
+    formatTime(value: string): string {
+        if (!value) { return '—'; }
+        const date = new Date(value);
+        if (isNaN(date.getTime())) { return '—'; }
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    const date = new Date(value);
-
-    if (isNaN(date.getTime())) {
-      return '—';
+    formatDateTime(value: string | null | undefined): string {
+        if (!value) { return '—'; }
+        const date = new Date(value);
+        if (isNaN(date.getTime())) { return '—'; }
+        return date.toLocaleString([], {
+            day: '2-digit', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
     }
 
-    return date.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-
-  trackByMeeting(index: number, meeting: Meeting): number {
-    return meeting.MeetingId;
-  }
-
-  // Generate meeting code
-  private generateMeetingCode(): string {
-    return 'CAPS-' + new Date().getTime().toString(36).toUpperCase();
-  }
-
-  // Convert date to datetime-local input format
-  private toDateTimeLocal(value: any): string {
-
-    if (!value) {
-      return '';
+    trackByMeeting(index: number, meeting: Meeting): number {
+        return meeting.meetingId;
     }
 
-    const date = new Date(value);
-
-    if (isNaN(date.getTime())) {
-      return '';
+    private generateMeetingCode(): string {
+        return 'CAPS-' + new Date().getTime().toString(36).toUpperCase();
     }
 
-    const local = new Date(
-      date.getTime() - date.getTimezoneOffset() * 60000
-    );
-
-    return local.toISOString().slice(0, 16);
-  }
-
-  // API error handling
-  private getErrorMessage(error: any, fallback: string): string {
-
-    if (error && error.error) {
-
-      if (typeof error.error === 'string') {
-        return error.error;
-      }
-
-      if (error.error.message) {
-        return error.error.message;
-      }
-
-      if (error.error.title) {
-        return error.error.title;
-      }
+    private toDateTimeLocal(value: any): string {
+        if (!value) { return ''; }
+        const date = new Date(value);
+        if (isNaN(date.getTime())) { return ''; }
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 16);
     }
 
-    return fallback;
-  }
+    private toApiDateTime(value: string): string {
+        if (!value) { return ''; }
+        return value.length === 16 ? value + ':00' : value;
+    }
 
-  clearMessages(): void {
-    this.errorMessage = '';
-    this.successMessage = '';
-  }
+    private getErrorMessage(error: any, fallback: string): string {
+        if (error && error.error) {
+            if (typeof error.error === 'string') { return error.error; }
+            if (error.error.message) { return error.error.message; }
+            if (error.error.title) { return error.error.title; }
+        }
+        return fallback;
+    }
 
+    clearMessages(): void {
+        this.errorMessage = '';
+        this.successMessage = '';
+    }
 }

@@ -18,11 +18,13 @@ import { Observable } from 'rxjs';
 })
 export class Api {
 
+    public capsLoginURL: string;
     public baseURL: string;
     httpClient: HttpClient;
 
     constructor(http: HttpClient) {
-        this.baseURL = environment.BASE_URL;
+        this.baseURL = environment.apiUrl;
+        this.capsLoginURL = environment.capsLoginUrl;
         this.httpClient = http;
     }
 
@@ -34,6 +36,21 @@ export class Api {
 
         return this.httpClient.post(
             this.baseURL + urlextension,
+            body,
+            {
+                headers: new HttpHeaders({
+                    'Content-Type': 'application/json'
+                })
+            }
+        );
+    }
+
+    // Live 
+
+        capsAIpostUrlData(urlextension: string, body: any): Observable<any> {
+
+        return this.httpClient.post(
+            this.capsLoginURL + urlextension,
             body,
             {
                 headers: new HttpHeaders({

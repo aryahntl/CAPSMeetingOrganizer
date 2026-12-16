@@ -1,0 +1,13 @@
+<header class="meeting-topbar">
+  <button class="menu-toggle" type="button" aria-label="Open navigation" (click)="menuToggle.emit()">☰</button>
+  <div class="mobile-brand"><span class="brand-mark">C</span><strong>CAPS<span>.AI</span></strong></div>
+  <div class="breadcrumb">Workspace <span>/</span> <strong>Meeting Dashboard</strong></div>
+  <div class="topbar-right">
+    <span class="org-chip">
+      <img *ngIf="organizationLogo" [src]="organizationLogo" alt="Organization logo">
+      <span>{{ organizationName || 'Organization not selected' }}</span>
+    </span>
+    <button class="icon-button" type="button" title="Refresh meetings"
+      (click)="refresh.emit()" [disabled]="loading || !organizationID">↻</button>
+  </div>
+</header>

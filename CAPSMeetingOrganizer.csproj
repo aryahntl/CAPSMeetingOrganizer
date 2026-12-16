@@ -23,24 +23,4 @@
     <Folder Include="Models\" />
   </ItemGroup>
 
-  <!-- Build Angular automatically during Visual Studio Build / F5 -->
-  <Target Name="BuildAngular" BeforeTargets="Build">
-
-    <Message Importance="high"
-             Text="Building Angular 8 production application..." />
-
-    <Exec
-      WorkingDirectory="$(ProjectDir)ClientApp"
-      Command="npm install"
-      Condition="!Exists('$(ProjectDir)ClientApp\node_modules')" />
-
-    <Exec
-      WorkingDirectory="$(ProjectDir)ClientApp"
-      Command="npm run build -- --configuration production" />
-
-    <Message Importance="high"
-             Text="Angular production build completed successfully." />
-
-  </Target>
-
 </Project>

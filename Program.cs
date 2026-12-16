@@ -1,19 +1,16 @@
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register API controllers
+// API Controllers
 builder.Services.AddControllers();
 
-// Register authorization
+// Authorization
 builder.Services.AddAuthorization();
-
-// Register authentication if configured
-// builder.Services.AddAuthentication(...);
 
 // OpenAPI
 builder.Services.AddOpenApi();
 
-// CORS Configuration
+// CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngular", policy =>
@@ -30,7 +27,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// OpenAPI - Development only
+// OpenAPI
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -39,20 +36,13 @@ if (app.Environment.IsDevelopment())
 // HTTPS
 app.UseHttpsRedirection();
 
-// CORS
+// CORS MUST be before authorization
 app.UseCors("AllowAngular");
 
-// Authentication and Authorization
+// Authorization
 app.UseAuthorization();
 
-// Angular static files
-app.UseDefaultFiles();
-app.UseStaticFiles();
-
-// Backend API endpoints
+// API endpoints
 app.MapControllers();
-
-// Angular routing fallback
-app.MapFallbackToFile("index.html");
 
 app.Run();

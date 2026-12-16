@@ -4,7 +4,9 @@
 
 export const environment = {
   production: false,
-  BASE_URL:'https://localhost:44397/'
+  apiUrl:'http://localhost:5150/',
+  capsLoginUrl: 'https://app.capsai.cloud/'
+
 };
 
 /*
