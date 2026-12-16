@@ -4,6 +4,7 @@
 
 export const environment = {
   production: false,
+  // apiUrl: '/',
   apiUrl:'http://localhost:5150/',
   capsLoginUrl: 'https://app.capsai.cloud/'
 

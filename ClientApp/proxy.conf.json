@@ -1,0 +1,51 @@
+
+{
+  "/MeetingInsert": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingUpdate": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingDelete": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingSelect": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingSelectAll": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingSelectAllByMeetingCode": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingSelectAllByOrganizationID": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/MeetingSelectAllByQuery": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}

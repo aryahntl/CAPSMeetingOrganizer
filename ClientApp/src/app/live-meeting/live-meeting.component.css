@@ -1,13 +1,13 @@
 :host {
     display: block;
     min-height: 100vh;
-    color: #111827;
-    font-family: Arial, Helvetica, sans-serif
+    color: #172033;
+    font-family: Inter, Arial, sans-serif
 }
 
 .meeting-shell {
     min-height: 100vh;
-    background: #f3f5fb;
+    background: #f4f6fa;
     display: flex;
     flex-direction: column
 }
@@ -17,29 +17,14 @@
     align-items: center;
     gap: 16px;
     flex-wrap: wrap;
-    padding: 12px 18px;
-    background: #080d2b;
-    color: #fff
-}
-
-.brand {
-    font-size: 18px;
-    font-weight: 800;
-    white-space: nowrap
-}
-
-.brand span {
-    color: #8ba5ff
-}
-
-.brand b {
-    font-size: 15px;
-    margin-left: 5px
+    padding: 16px 22px;
+    background: #fff;
+    border-bottom: 1px solid #e5e9f0
 }
 
 .meeting-meta {
     flex: 1;
-    min-width: 180px
+    min-width: 200px
 }
 
 .meeting-meta strong,
@@ -48,124 +33,130 @@
 }
 
 .meeting-meta strong {
-    font-size: 15px
+    font-size: 18px;
+    font-weight: 750;
+    color: #172033
 }
 
 .meeting-meta small {
     font-size: 12px;
-    color: #c4cbe4;
-    margin-top: 3px
+    color: #7a8497;
+    margin-top: 4px
 }
 
 .status-pill {
     border-radius: 20px;
-    padding: 5px 11px;
-    background: #343b59;
-    font-size: 12px
+    padding: 6px 12px;
+    background: #edf0f5;
+    color: #526078;
+    font-size: 12px;
+    font-weight: 700
 }
 
 .status-pill.live {
-    background: #16834b
+    background: #e4f7ec;
+    color: #16834b
 }
 
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap
 }
 
 .header-actions button,
 .summary-head button {
-    border: 1px solid #4b5270;
-    background: #171d3c;
-    color: #fff;
+    border: 1px solid #dce2eb;
+    background: #fff;
+    color: #344054;
     padding: 9px 12px;
     border-radius: 8px;
     cursor: pointer
 }
 
-.header-actions .role-chip.active {
-    background: #fff;
-    color: #111827
+.participant-label {
+    font-size: 13px;
+    color: #526078;
+    font-weight: 600
 }
 
 .header-actions .end-btn {
-    color: #ff7890
+    color: #b4233b;
+    border-color: #f2cbd2
 }
 
 .workspace {
     display: grid;
-    grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.35fr) minmax(280px, 1fr);
-    gap: 12px;
-    padding: 14px;
+    grid-template-columns: minmax(270px, 1fr) minmax(330px, 1.25fr) minmax(270px, 1fr);
+    gap: 14px;
+    padding: 16px;
     flex: 1;
     min-height: 0
 }
 
 .panel {
     background: #fff;
-    border: 1px solid #e0e5ef;
+    border: 1px solid #e1e6ee;
     border-radius: 14px;
     display: flex;
     flex-direction: column;
     min-height: 500px;
     overflow: hidden;
-    box-shadow: 0 2px 8px rgba(16, 24, 40, .03)
+    box-shadow: 0 3px 12px rgba(16, 24, 40, .035)
 }
 
 .panel-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px;
-    border-bottom: 1px solid #e7eaf1
+    padding: 15px 17px;
+    border-bottom: 1px solid #edf0f4
 }
 
 .panel-heading h2 {
     font-size: 14px;
     text-transform: uppercase;
-    letter-spacing: .04em;
+    letter-spacing: .045em;
     margin: 0
 }
 
 .panel-heading span {
     font-size: 12px;
-    color: #68738a
+    color: #788397
 }
 
 .orange-line {
-    border-top: 4px solid #d88719
+    border-top: 4px solid #d58a32
 }
 
 .blue-line {
-    border-top: 4px solid #3563ed
+    border-top: 4px solid #4169d8
 }
 
 .green-line {
-    border-top: 4px solid #159b58
+    border-top: 4px solid #269b68
 }
 
 .question-form {
-    padding: 13px;
-    background: #f0f3ff;
-    border-bottom: 1px solid #e5e9f2;
+    padding: 14px;
+    background: #f8f9fc;
+    border-bottom: 1px solid #edf0f4;
     display: grid;
-    gap: 8px
+    gap: 9px
 }
 
-.form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px
+.signed-in-note {
+    font-size: 12px;
+    color: #667085
 }
 
-.question-form input,
 .question-form textarea,
-.organizer-controls textarea {
+.organizer-controls textarea,
+.entry-form input {
     width: 100%;
     box-sizing: border-box;
-    border: 1px solid #dfe4ef;
+    border: 1px solid #dce2eb;
     border-radius: 9px;
     padding: 11px 12px;
     font: inherit;
@@ -188,14 +179,14 @@
     border: 0;
     border-radius: 9px;
     padding: 11px 15px;
-    background: #315df0;
+    background: #315fd2;
     color: #fff;
     font-weight: 700;
     cursor: pointer
 }
 
 .success-btn {
-    background: #159b58
+    background: #168653
 }
 
 .primary-btn:disabled,
@@ -213,16 +204,16 @@
 }
 
 .question-card {
-    padding: 11px 12px;
-    border: 1px solid #e2e7f0;
+    padding: 12px;
+    border: 1px solid #e4e8ef;
     border-radius: 10px;
     margin-bottom: 9px;
     background: #fff
 }
 
 .question-card.first {
-    background: #f7f8ff;
-    border-color: #e5a33c
+    background: #fbf8f1;
+    border-color: #e8c28c
 }
 
 .question-by {
@@ -231,7 +222,7 @@
 }
 
 .question-by b {
-    background: #d88719;
+    background: #d58a32;
     color: #fff;
     border-radius: 5px;
     padding: 2px 6px;
@@ -241,14 +232,27 @@
 .question-status {
     float: right;
     text-transform: capitalize;
-    background: #eef1f7;
+    background: #eef1f5;
     padding: 2px 7px;
     border-radius: 20px
 }
 
 .question-card p {
-    margin: 8px 0 0;
+    margin: 9px 0 0;
     line-height: 1.45
+}
+
+.question-actions {
+    margin-top: 8px
+}
+
+.question-actions button {
+    border: 1px solid #d8deea;
+    background: #fff;
+    border-radius: 7px;
+    padding: 7px 10px;
+    color: #315fd2;
+    cursor: pointer
 }
 
 .speaking-content {
@@ -267,7 +271,7 @@
 }
 
 .mic-icon {
-    font-size: 42px
+    font-size: 40px
 }
 
 .speaker-name {
@@ -276,7 +280,7 @@
 }
 
 .current-question {
-    font-size: clamp(20px, 2.1vw, 30px);
+    font-size: clamp(20px, 2vw, 29px);
     font-weight: 700;
     line-height: 1.35;
     max-width: 720px
@@ -284,7 +288,7 @@
 
 .timer {
     font: 700 17px Consolas, monospace !important;
-    color: #315df0 !important
+    color: #315fd2 !important
 }
 
 .organizer-controls {
@@ -314,9 +318,9 @@
 }
 
 .answer-card {
-    padding: 11px 12px;
-    border-left: 4px solid #159b58;
-    background: #f1f5ff;
+    padding: 12px;
+    border-left: 4px solid #269b68;
+    background: #f7faf8;
     border-radius: 9px;
     margin-bottom: 9px
 }
@@ -419,6 +423,175 @@
     margin-top: 8px
 }
 
+.entry-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(15, 23, 42, .48);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    overflow: auto
+}
+
+.entry-card {
+    width: 100%;
+    max-width: 470px;
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 18px;
+    padding: 28px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, .2)
+}
+
+.entry-heading {
+    text-align: center;
+    margin-bottom: 22px
+}
+
+.entry-kicker,
+.verified-label {
+    font-size: 10px;
+    letter-spacing: .13em;
+    font-weight: 800;
+    color: #5270b8
+}
+
+.entry-heading h1 {
+    font-size: 24px;
+    line-height: 1.25;
+    margin: 9px 0;
+    color: #172033
+}
+
+.entry-heading p,
+.entry-form>p {
+    font-size: 13px;
+    color: #788397;
+    margin: 0
+}
+
+.entry-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    background: #f1f3f7;
+    border-radius: 10px;
+    margin-bottom: 22px
+}
+
+.entry-tabs button {
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    padding: 10px 8px;
+    color: #687386;
+    font-weight: 700;
+    cursor: pointer
+}
+
+.entry-tabs button.active {
+    background: #fff;
+    color: #244fae;
+    box-shadow: 0 1px 4px rgba(16, 24, 40, .1)
+}
+
+.entry-form {
+    display: grid;
+    gap: 13px
+}
+
+.entry-form h2,
+.participant-preview h2 {
+    font-size: 18px;
+    margin: 0;
+    color: #172033
+}
+
+.entry-form>p {
+    margin-top: -7px;
+    line-height: 1.5
+}
+
+.entry-form label {
+    display: grid;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475467
+}
+
+.entry-form input {
+    height: 43px
+}
+
+.full-button {
+    width: 100%;
+    margin-top: 4px
+}
+
+.participant-preview {
+    text-align: center;
+    padding: 6px 0 0
+}
+
+.profile-avatar {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 12px;
+    background: #eaf0ff;
+    color: #315fd2;
+    font-size: 23px;
+    font-weight: 800
+}
+
+.participant-preview h2 {
+    margin: 8px 0
+}
+
+.participant-preview p {
+    font-size: 13px;
+    color: #667085;
+    margin: 5px 0
+}
+
+.participant-preview .primary-btn {
+    margin-top: 18px
+}
+
+.text-button {
+    border: 0;
+    background: transparent;
+    color: #526da9;
+    padding: 10px;
+    cursor: pointer
+}
+
+.entry-error {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fff0f1;
+    color: #a61b35;
+    font-size: 12px
+}
+
+.entry-footnote {
+    text-align: center;
+    color: #98a1b1;
+    font-size: 11px;
+    margin-top: 20px
+}
+
+.dot-separator {
+    padding: 0 4px
+}
+
 @media(max-width:1050px) {
     .workspace {
         grid-template-columns: 1fr 1fr
@@ -439,11 +612,7 @@
 @media(max-width:680px) {
     .topbar {
         align-items: flex-start;
-        padding: 12px
-    }
-
-    .brand {
-        width: 100%
+        padding: 13px
     }
 
     .meeting-meta {
@@ -482,10 +651,6 @@
         max-height: 420px
     }
 
-    .form-row {
-        grid-template-columns: 1fr
-    }
-
     .speaking-content {
         padding: 20px 14px
     }
@@ -497,5 +662,13 @@
     .summary-panel,
     .history-panel {
         margin: 0 9px 9px
+    }
+
+    .entry-card {
+        padding: 22px 18px
+    }
+
+    .entry-heading h1 {
+        font-size: 21px
     }
 }

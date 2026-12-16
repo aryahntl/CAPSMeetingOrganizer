@@ -14,6 +14,7 @@ namespace CAPS_AI_Web.API
     public class MeetingQuestionAPI : Controller
     {
         // INSERT
+
         [HttpPost]
         [Route("MeetingQuestionInsert")]
         public IActionResult MeetingQuestionInsert(
@@ -21,20 +22,33 @@ namespace CAPS_AI_Web.API
         {
             try
             {
+                if (model == null)
+                    return BadRequest("Invalid request.");
+
+                if (string.IsNullOrWhiteSpace(model.QuestionText))
+                    return BadRequest("Question text is required.");
+
                 SqlParameter[] parameters =
                 {
-                    DataAccess.Parameter("@MeetingId", model.MeetingId),
-                    DataAccess.Parameter("@UserId", model.UserId),
-                    DataAccess.Parameter("@AgendaId", model.AgendaId),
-                    DataAccess.Parameter("@QuestionText", model.QuestionText),
-                    DataAccess.Parameter("@Category", model.Category),
-                    DataAccess.Parameter("@Priority", model.Priority),
-                    DataAccess.Parameter("@Status", model.Status),
-                    DataAccess.Parameter("@IsAnonymous", model.IsAnonymous),
-                    DataAccess.Parameter("@QueuePosition", model.QueuePosition),
-                    DataAccess.Parameter("@SubmittedAt", model.SubmittedAt),
-                    DataAccess.Parameter("@WithdrawalTokenHash", model.WithdrawalTokenHash)
-                };
+            DataAccess.Parameter("@MeetingId", model.MeetingId),
+            DataAccess.Parameter("@UserId", model.UserId),
+            DataAccess.Parameter("@AgendaId", model.AgendaId),
+            DataAccess.Parameter("@QuestionText", model.QuestionText),
+            DataAccess.Parameter("@Category", model.Category),
+            DataAccess.Parameter("@Priority", model.Priority),
+            DataAccess.Parameter("@Status", model.Status),
+            DataAccess.Parameter("@IsAnonymous", model.IsAnonymous),
+            DataAccess.Parameter("@QueuePosition", model.QueuePosition),
+
+            // Generate submission time on the server
+            new SqlParameter("@SubmittedAt", SqlDbType.DateTime2)
+            {
+                Scale = 3,
+                Value = DateTime.UtcNow
+            },
+
+            DataAccess.Parameter("@WithdrawalTokenHash", model.WithdrawalTokenHash)
+        };
 
                 object? result = DataAccess.ExecuteScalar(
                     CommandType.StoredProcedure,
@@ -46,16 +60,19 @@ namespace CAPS_AI_Web.API
                 return Ok(new
                 {
                     questionId = questionId,
-                    meetingId = model.MeetingId
+                    meetingId = model.MeetingId,
+                    submittedAt = DateTime.UtcNow
                 });
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex);
+
                 return StatusCode(500,
                     $"Internal server error: {ex.Message}");
             }
         }
+
 
         // UPDATE
         [HttpPost]

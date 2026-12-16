@@ -1,48 +1,93 @@
 
 var builder = WebApplication.CreateBuilder(args);
 
-// API Controllers
+// =============================================
+// SERVICE CONFIGURATION
+// =============================================
+
+// Register API controllers
 builder.Services.AddControllers();
 
-// Authorization
+// Allow all CORS requests (temporary development configuration)
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy
+            .AllowAnyOrigin()
+            .AllowAnyMethod()
+            .AllowAnyHeader();
+    });
+});
+
+// Register authorization
 builder.Services.AddAuthorization();
 
 // OpenAPI
 builder.Services.AddOpenApi();
 
-// CORS
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAngular", policy =>
-    {
-        policy
-            .WithOrigins(
-                "http://localhost:4200",
-                "https://localhost:4200"
-            )
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
-});
+// =============================================
+// BUILD APPLICATION
+// =============================================
 
 var app = builder.Build();
 
-// OpenAPI
+// =============================================
+// DEVELOPMENT CONFIGURATION
+// =============================================
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    // =============================================
+    // ANGULAR STATIC FILE CONFIGURATION
+    // PRODUCTION ONLY
+    // =============================================
+
+    app.UseDefaultFiles();
+
+    app.UseStaticFiles();
 }
 
-// HTTPS
-app.UseHttpsRedirection();
+// =============================================
+// HTTPS CONFIGURATION
+// =============================================
 
-// CORS MUST be before authorization
-app.UseCors("AllowAngular");
+// Enable when HTTPS is configured correctly.
+// app.UseHttpsRedirection();
 
-// Authorization
+// =============================================
+// AUTHORIZATION
+// =============================================
+
+// Enable CORS
+app.UseCors("AllowAll");
+
 app.UseAuthorization();
 
-// API endpoints
+// =============================================
+// MEETING ORGANIZER API ROUTES
+// =============================================
+
 app.MapControllers();
+
+// =============================================
+// ANGULAR ROUTING FALLBACK
+// PRODUCTION ONLY
+// =============================================
+
+if (!app.Environment.IsDevelopment())
+{
+    app.MapFallbackToFile("index.html");
+}
+
+// =============================================
+// START APPLICATION
+// =============================================
 
 app.Run();
