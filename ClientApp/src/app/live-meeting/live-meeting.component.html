@@ -105,11 +105,41 @@
         <div class="mic-icon">🎤</div>
         <div class="speaker-name">{{ nameOf(currentQuestion) }} · {{ organizationOf(currentQuestion) }}</div>
         <div class="current-question">{{ questionTextOf(currentQuestion) }}</div>
-        <div class="organizer-controls" *ngIf="canAnswerQuestions()"><textarea [(ngModel)]="answerNote"
-            name="answerNote" rows="5" placeholder="Answer / notes / action points…"></textarea>
-          <div class="button-row"><button class="success-btn" type="button" [disabled]="busy" (click)="markAnswered()">✓
-              Save answer</button><button type="button" [disabled]="busy || !isOrganizer" *ngIf="isOrganizer"
-              (click)="skipQuestion()">↩ Skip / back to queue</button></div>
+        <div class="organizer-controls" *ngIf="canAnswerQuestions()">
+          <div class="answer-mode-switch">
+            <button type="button" [class.active]="answerMode === 'write'" (click)="setAnswerMode('write')">Write
+              answer</button>
+            <button type="button" [class.active]="answerMode === 'speak'" (click)="setAnswerMode('speak')">Speak
+              answer</button>
+          </div>
+
+          <div class="voice-controls" *ngIf="answerMode === 'speak'">
+            <p class="answer-note">Speak your response. Your speech will be converted into editable text.</p>
+            <button class="success-btn" type="button" *ngIf="!isListening" [disabled]="busy || !voiceAnswerSupported"
+              (click)="startVoiceAnswer()">
+              🎙 Start speaking
+            </button>
+            <button class="stop-speaking-btn" type="button" *ngIf="isListening" [disabled]="busy"
+              (click)="stopVoiceAnswer()">
+              ■ Stop listening
+            </button>
+            <small *ngIf="!voiceAnswerSupported">
+              Speech recognition is not available in this browser. Please use the written answer option.
+            </small>
+          </div>
+
+          <label class="answer-input-label">
+            {{ answerMode === 'speak' ? 'Recognized answer (you can edit this text)' : 'Write your answer' }}
+          </label>
+          <textarea [(ngModel)]="answerNote" name="answerNote" rows="5"
+            [placeholder]="answerMode === 'speak' ? 'Your spoken answer will appear here…' : 'Type the answer / notes / action points…'"></textarea>
+
+          <div class="button-row">
+            <button class="success-btn" type="button" [disabled]="busy || isListening" (click)="markAnswered()">✓ Save
+              answer & mark answered</button>
+            <button type="button" [disabled]="busy || !isOrganizer" *ngIf="isOrganizer" (click)="skipQuestion()">↩ Skip
+              / back to queue</button>
+          </div>
         </div>
       </div>
       <ng-template #nobodySpeaking>

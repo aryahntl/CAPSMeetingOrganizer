@@ -59,6 +59,10 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
   questionText = '';
   questionPriority = 'Normal';
   answerNote = '';
+  answerMode: 'write' | 'speak' = 'write';
+  isListening = false;
+  voiceAnswerSupported = false;
+  private speechRecognition: any = null;
 
   questions: any[] = [];
   answers: any[] = [];
@@ -79,6 +83,12 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
+    const browserWindow: any = window as any;
+    this.voiceAnswerSupported = !!(
+      browserWindow.SpeechRecognition ||
+      browserWindow.webkitSpeechRecognition
+    );
+
     this.meetingCode = this.route.snapshot.paramMap.get('meetingCode') || '';
     this.restoreJoinedParticipant();
     this.detectOrganizer();
@@ -102,6 +112,8 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopVoiceAnswer();
+
     if (this.refreshSubscription) {
       this.refreshSubscription.unsubscribe();
     }
@@ -821,38 +833,146 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
   }
 
   markAnswered(): void {
-    if (!this.isOrganizer || !this.currentQuestion || !this.meeting) {
+    if (!this.canAnswerQuestions() || !this.currentQuestion || !this.meeting) {
       return;
     }
 
-    const q = this.currentQuestion;
-    const elapsed = this.speakingSeconds;
+    const answerText = (this.answerNote || '').trim();
+    if (!answerText) {
+      this.error = this.answerMode === 'speak'
+        ? 'Speak your answer or enter the answer text before saving.'
+        : 'Please write an answer before saving.';
+      return;
+    }
 
+    if (this.isListening) {
+      this.stopVoiceAnswer();
+    }
+
+    const q = this.currentQuestion;
     const payload = {
-      MeetingId: this.meeting.meetingId,
       QuestionId: this.questionId(q),
-      AnswerText: this.answerNote.trim(),
-      Notes: this.answerNote.trim(),
-      DurationSeconds: elapsed
+      MeetingId: this.meeting.meetingId,
+      AnsweredByAttendeeId: this.meetingAttendeeUserId > 0
+        ? this.meetingAttendeeUserId
+        : null,
+      AnswerText: answerText,
+      IsOfficialAnswer: true
     };
 
     this.busy = true;
-
+    this.error = '';
     this.api.postUrlData(this.endpoints.insertAnswer, payload).subscribe(
-      () => this.changeQuestionStatus(q, 'Answered', () => {
-        this.currentQuestion = null;
-        this.answerNote = '';
-        this.speakingSeconds = 0;
-        this.busy = false;
-        this.notice = 'Question marked as answered.';
-        this.refreshActivity(true);
-      }),
+      () => {
+        this.changeQuestionStatus(q, 'Answered', () => {
+          this.currentQuestion = null;
+          this.answerNote = '';
+          this.answerMode = 'write';
+          this.speakingSeconds = 0;
+          this.busy = false;
+          this.notice = 'Answer saved and question marked as answered.';
+          this.refreshActivity(true);
+        });
+      },
       (err: any) => {
         this.busy = false;
-        this.error = this.getError(err, 'Unable to save answer. Confirm the answer API.');
+        this.error = this.getError(err,
+          'Unable to save answer. Confirm the MeetingQuestionAnswerInsert API.');
       }
     );
   }
+
+  setAnswerMode(mode: 'write' | 'speak'): void {
+    if (this.isListening) {
+      this.stopVoiceAnswer();
+    }
+    this.answerMode = mode;
+  }
+
+  startVoiceAnswer(): void {
+    if (!this.voiceAnswerSupported) {
+      this.error = 'Speech recognition is not supported in this browser. Use Chrome or Edge, or write the answer.';
+      return;
+    }
+    if (this.isListening) {
+      return;
+    }
+
+    const browserWindow: any = window as any;
+    const Recognition = browserWindow.SpeechRecognition ||
+      browserWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      this.error = 'Speech recognition is not available in this browser.';
+      return;
+    }
+
+    const recognition = new Recognition();
+    this.speechRecognition = recognition;
+    recognition.lang = 'en-IN';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      this.isListening = true;
+      this.error = '';
+      this.notice = 'Listening. Speak your answer clearly.';
+    };
+
+    recognition.onresult = (event: any) => {
+      let finalTranscript = '';
+      let interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript || '';
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interimTranscript += transcript;
+        }
+      }
+      if (finalTranscript) {
+        this.answerNote = (this.answerNote ? this.answerNote.trim() + ' ' : '') +
+          finalTranscript.trim();
+      }
+      if (interimTranscript) {
+        this.notice = 'Recognizing: ' + interimTranscript;
+      } else if (finalTranscript) {
+        this.notice = 'Speech converted to text. You can edit it before saving.';
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      this.isListening = false;
+      this.error = event && event.error === 'not-allowed'
+        ? 'Microphone permission was denied. Allow microphone access in your browser.'
+        : 'Speech recognition stopped. Please try again or write the answer.';
+    };
+
+    recognition.onend = () => {
+      this.isListening = false;
+      this.speechRecognition = null;
+    };
+
+    try {
+      recognition.start();
+    } catch (e) {
+      this.isListening = false;
+      this.speechRecognition = null;
+      this.error = 'Unable to start speech recognition. Please try again.';
+    }
+  }
+
+  stopVoiceAnswer(): void {
+    if (this.speechRecognition) {
+      try {
+        this.speechRecognition.stop();
+      } catch (e) {
+        // Recognition may already have stopped.
+      }
+    }
+    this.isListening = false;
+    this.speechRecognition = null;
+  }
+
 
   skipQuestion(): void {
     if (!this.isOrganizer || !this.currentQuestion) {
@@ -903,6 +1023,9 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
   }
 
   private setCurrent(q: any): void {
+    this.stopVoiceAnswer();
+    this.answerNote = '';
+    this.answerMode = 'write';
     this.currentQuestion = Object.assign({}, q, {
       _startedAt: Date.now()
     });

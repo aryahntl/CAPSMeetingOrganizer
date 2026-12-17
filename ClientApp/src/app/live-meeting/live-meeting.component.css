@@ -672,3 +672,79 @@
         font-size: 21px
     }
 }
+
+/* Written / spoken answer controls */
+.answer-mode-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 4px;
+    background: #f1f3f7;
+    border-radius: 9px;
+}
+
+.answer-mode-switch button {
+    flex: 1;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 9px 12px;
+    background: transparent;
+    color: #526078;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.answer-mode-switch button.active {
+    background: #fff;
+    border-color: #dce2eb;
+    color: #244fae;
+    box-shadow: 0 1px 4px rgba(16, 24, 40, .08);
+}
+
+.voice-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 10px 0;
+}
+
+.voice-controls .answer-note,
+.answer-input-label {
+    width: 100%;
+    margin: 0;
+    color: #667085;
+    font-size: 12px;
+}
+
+.voice-controls small {
+    color: #a15c13;
+    font-size: 11px;
+}
+
+.stop-speaking-btn {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 15px;
+    background: #b4233b;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.answer-input-label {
+    display: block;
+    margin: 12px 0 7px;
+    font-weight: 700;
+}
+
+@media(max-width:680px) {
+    .answer-mode-switch button {
+        padding: 9px 6px;
+        font-size: 12px;
+    }
+
+    .button-row .success-btn {
+        width: 100%;
+    }
+}
